@@ -95,6 +95,9 @@ last output, elapsed time and whether CPU time changes. Review paths and URLs
 in diagnostics before sharing them. Avoid deleting caches or package locks
 until their involvement is established and all installation workers have stopped.
 
+For repeated MG1655 CDS benchmarks, AutoESDCas input export, and UHA/DHA primer
+Tm comparisons, see [benchmark/README.md](benchmark/README.md).
+
 ## Usage
 
 ```bash
