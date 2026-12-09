@@ -1164,6 +1164,16 @@ parse_designer_args <- function(args) {
     help = "Path to primer3_core",
     default = "primer3/src/primer3_core"
   )
+  primer3_buffer <- primer3_buffer_parameters()
+  buffer_flags <- paste0("--primer3-", chartr("_", "-", names(primer3_buffer)))
+  parser <- add_argument(
+    parser, buffer_flags,
+    help = c("Monovalent cation concentration (mM)",
+             "Divalent cation (Mg2+) concentration (mM)",
+             "Total dNTP concentration (mM)",
+             "Effective concentration of each annealing primer (nM)"),
+    default = as.list(as.character(primer3_buffer))
+  )
   parser <- add_argument(
     parser,
     "--filtering-level",
@@ -1402,7 +1412,19 @@ parse_designer_args <- function(args) {
     as.integer(values)
   }
 
+  # Keep signed values such as -Inf from expanding into argparser short flags.
+  buffer_positions <- which(head(args, -1L) %in% buffer_flags) + 1L
+  args[buffer_positions] <- sub("^-(?=[^-])", " -", args[buffer_positions], perl = TRUE)
   parsed <- parse_args(parser, args)
+  for (key in names(primer3_buffer)) {
+    value <- suppressWarnings(as.numeric(parsed[[paste0("primer3_", key)]]))
+    positive <- key == "dna_nm"
+    if (length(value) != 1L || !is.finite(value) || value < 0 || (positive && value == 0)) {
+      stop(sprintf("--primer3-%s must be a finite %s number", chartr("_", "-", key),
+                   if (positive) "positive" else "non-negative"), call. = FALSE)
+    }
+    primer3_buffer[[key]] <- value
+  }
   for (key in names(extra_defaults)) {
     value <- parsed[[key]]
     minimum <- if (
@@ -1648,6 +1670,7 @@ parse_designer_args <- function(args) {
       right_arm = setNames(right_arm, c("min", "opt", "max")),
       n20_arm_min_distance = n20_arm_min_distance,
       threads = parsed$threads,
+      primer3_buffer = primer3_buffer,
       primer3_generation = utils::modifyList(
         generation_defaults,
         primer3_values
@@ -3441,7 +3464,7 @@ make_design_input <- function(cli) {
       left_arm = cli$left_arm,
       right_arm = cli$right_arm,
       n20_arm_min_distance = cli$n20_arm_min_distance,
-      primer3_buffer = primer3_buffer_parameters(),
+      primer3_buffer = cli$primer3_buffer,
       primer_qc = cli$primer_qc
     ),
     specificity_references = references,

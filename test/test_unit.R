@@ -775,6 +775,17 @@ assert_true(
 )
 
 buffer <- primer3_buffer_parameters()
+assert_true(identical(defaults$primer3_buffer, buffer), "CLI changed Primer3 buffer defaults")
+for (key in names(buffer)) {
+  flag <- paste0("--primer3-", chartr("_", "-", key))
+  expected <- buffer
+  expected[[key]] <- if (key == "dna_nm") 0.25 else 0
+  parsed <- parse_designer_args(c(base_args, flag, as.character(expected[[key]])))
+  assert_true(identical(parsed$primer3_buffer, expected), paste("Incorrect override for", flag))
+  for (invalid in c("-1", "Inf", "-Inf", "NaN", "NA", "text", "1,5", if (key == "dna_nm") "0")) {
+    assert_error(parse_designer_args(c(base_args, flag, invalid)), flag)
+  }
+}
 assert_true(
   identical(
     unname(buffer),
@@ -1302,7 +1313,7 @@ local({
   on.exit(unlink(path))
   foreach::registerDoSEQ()
   input <- list(output_dir = tempdir(), primer_qc_cache = new.env(), tools = list(),
-    parameters = utils::modifyList(custom, list(primer3_buffer = primer3_buffer_parameters())))
+    parameters = custom)
   write_run_parameters(input, data.frame(gene = "example", class = "cds"), path)
   report <- read_tsv(path, show_col_types = FALSE)
   values <- setNames(report$value, report$parameter)

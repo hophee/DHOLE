@@ -109,7 +109,9 @@ local({
   cli <- parse_designer_args(c(
     "--genome", genome, "--genome-annotation", annotation,
     "--annotation-format", "gff", "--target-plasmid", target,
-    "--output-dir", directory, "--cds", "test_gene"
+    "--output-dir", directory, "--cds", "test_gene",
+    "--primer3-monovalent-salt-mm", "62.5", "--primer3-divalent-salt-mm", "2.25",
+    "--primer3-dntp-mm", "0.75", "--primer3-dna-nm", "37.5"
   ))
   input <- make_design_input(cli)
   check(identical(input$parameters$sgrna_forward_annealing,
@@ -137,10 +139,26 @@ local({
   check(identical(input$parameters[keys], cli[keys]),
         "Custom service sequences or independent constraints were lost in shared settings")
   foreach::registerDoSEQ()
-  report_path <- file.path(directory, "run_parameters.tsv")
+  tech_report <- output_layout(directory)$tech_report
+  dir.create(tech_report)
+  report_path <- file.path(tech_report, "run_parameters.tsv")
   write_run_parameters(input, data.frame(gene = "test_gene", class = "cds"), report_path)
   report <- read_tsv(report_path, show_col_types = FALSE)
   values <- setNames(report$value, report$parameter)
+  expected_buffer <- c(monovalent_salt_mm = 62.5, divalent_salt_mm = 2.25,
+                       dntp_mm = 0.75, dna_nm = 37.5)
+  check(identical(cli$primer3_buffer, expected_buffer) &&
+          identical(input$parameters$primer3_buffer, expected_buffer),
+        "CLI buffer overrides did not reach design input")
+  for (key in names(expected_buffer)) {
+    check(as.numeric(values[[paste0("primer3_buffer_", key)]]) == expected_buffer[[key]],
+          paste("Run report lost Primer3 buffer setting", key))
+  }
+  settings <- file.path(directory, "primer3_settings.txt")
+  write_primer3_settings(settings, 400L, 500L, input$parameters$primer3_buffer)
+  check(all(c("PRIMER_SALT_MONOVALENT=62.5", "PRIMER_SALT_DIVALENT=2.25",
+              "PRIMER_DNTP_CONC=0.75", "PRIMER_DNA_CONC=37.5") %in% readLines(settings)),
+        "Primer3 settings lost buffer overrides")
   check(values[["bridge_sequence"]] == cli$bridge_sequence &&
     values[["ptarget_sgrna_scaffold"]] == cli$sgrna_scaffold &&
     values[["ptarget_sgrna_forward_annealing"]] == cli$sgrna_forward_annealing &&

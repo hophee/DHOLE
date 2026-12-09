@@ -320,6 +320,10 @@ criterion. Such a warning can occur in a strict-passing design without fallback.
 
 | Argument | Default | Meaning |
 |---|---:|---|
+| `--primer3-monovalent-salt-mm` | `50` mM | Monovalent cation concentration |
+| `--primer3-divalent-salt-mm` | `1.5` mM | Divalent cation (Mg²⁺) concentration |
+| `--primer3-dntp-mm` | `0.6` mM | Total dNTP concentration |
+| `--primer3-dna-nm` | `50` nM | Effective concentration of each annealing primer |
 | `--filtering-level` | `2` | `1` lite/report, `2` default/warn, `3` hard/core |
 | `--primer-max-mismatches` | `2` | Maximum mismatches per binding site |
 | `--primer-critical-3p-bases` | `5` | Critical primer 3′ region |
