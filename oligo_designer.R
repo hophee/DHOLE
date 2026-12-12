@@ -911,7 +911,7 @@ read_genome_annotation <- function(path, format = "bakta") {
     fasta_marker <- grep("^##FASTA([[:space:]]|$)", gff_lines)
     if (length(fasta_marker)) {
       gff_path <- tempfile(fileext = ".gff3")
-      on.exit(unlink(gff_path), add = TRUE)
+      on.exit(unlink(gff_path, expand = FALSE), add = TRUE)
       writeLines(
         gff_lines[seq_len(fasta_marker[[1]] - 1L)],
         gff_path
@@ -2592,7 +2592,7 @@ load_openprimer_settings <- function(
 make_openprimer_objects <- function(forward, reverse, template, id) {
   primer_path <- tempfile("2pac-openprimer-primers-", fileext = ".fasta")
   template_path <- tempfile("2pac-openprimer-template-", fileext = ".fasta")
-  on.exit(unlink(c(primer_path, template_path)), add = TRUE)
+  on.exit(unlink(c(primer_path, template_path), expand = FALSE), add = TRUE)
   writeXStringSet(
     DNAStringSet(setNames(c(forward, reverse), paste0(id, c("_fw", "_rev")))),
     primer_path
@@ -3209,6 +3209,12 @@ select_best_primer_pair <- function(candidates) {
   )
 }
 
+remove_output_paths <- function(paths, recursive = FALSE) {
+  if (unlink(paths, recursive = recursive, expand = FALSE) != 0L) {
+    stop("Cannot remove previous output: ", paste(paths, collapse = ", "), call. = FALSE)
+  }
+}
+
 output_layout <- function(output_dir) {
   list(
     wet_lab = file.path(output_dir, "WetLab"),
@@ -3607,7 +3613,7 @@ prepare_chopchop_assets <- function(input) {
     all(file.size(index_files) > 0L)
   if (!reusable) {
     # A marker is written only after both tools completed and every file exists.
-    unlink(c(checksum_file, index_files))
+    remove_output_paths(c(checksum_file, index_files))
     run_tool("faToTwoBit", c(input$genome_path, two_bit))
     run_tool("bowtie-build", c(input$genome_path, bowtie_prefix))
     if (!all(file.exists(index_files)) || any(file.size(index_files) == 0L)) {
@@ -3708,7 +3714,7 @@ run_chopchop <- function(
       file.path(offtarget_dir, basename(offtarget_files))
     )
   }
-  unlink(file.path(
+  remove_output_paths(file.path(
     target_dir,
     c(
       "sequence.fa",
@@ -6754,7 +6760,7 @@ design_target <- function(input, genome_name, gene_name, design_class,
                       gene_name, input$annotation_path, genome_name)
     message("[MISSING] ", reason)
     # A missing target must not retain artifacts from an earlier successful run.
-    unlink(c(target_dir, wet_lab_dir), recursive = TRUE)
+    remove_output_paths(c(target_dir, wet_lab_dir), recursive = TRUE)
     dir.create(target_dir, recursive = TRUE, showWarnings = FALSE)
     writeLines(reason, file.path(target_dir, "missing_gene.txt"))
     return(data.frame(
@@ -6767,8 +6773,8 @@ design_target <- function(input, genome_name, gene_name, design_class,
       wet_lab_dir = NA_character_
     ))
   }
-  unlink(file.path(target_dir, "missing_gene.txt"))
-  unlink(file.path(
+  remove_output_paths(file.path(target_dir, "missing_gene.txt"))
+  remove_output_paths(file.path(
     wet_lab_dir,
     c(
       "final_sequences.fasta",
@@ -6794,7 +6800,7 @@ design_target <- function(input, genome_name, gene_name, design_class,
     log_path
   )
   if (file.exists(error_path)) {
-    unlink(error_path)
+    remove_output_paths(error_path)
   }
   writeLines(character(), file.path(target_dir, "report.tsv"))
   message(sprintf("[%s] %s", design_class, gene_name))

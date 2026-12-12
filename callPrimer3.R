@@ -41,7 +41,7 @@ callPrimer3 <- function(seq,size_range='151-500',Tm=c(55,57,58), Tm_diff=5, name
   
   stderr_file <- if (is.null(report)) tempfile() else paste0(report, ".stderr.log")
   on.exit(unlink(c(p3_input_file, p3_output_file,
-                  if (is.null(report)) stderr_file)), add = TRUE)
+                  if (is.null(report)) stderr_file), expand = FALSE), add = TRUE)
   primer3_error <- function(message) {
     stop(structure(list(message = message, call = NULL, stage = "primer3"),
                    class = c("primer3_error", "error", "condition")))
