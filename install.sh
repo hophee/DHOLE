@@ -457,44 +457,36 @@ validate_call_primer3() {
 }
 
 
-download_gzip_if_missing() {
+download_gzip_if_missing() (
   local url=$1
   local destination=$2
-  local temporary_file
+  local checksum="$destination.sha256"
+  local staged
 
-  [[ -s "$destination" ]] && return 0
-
-  temporary_file="$(
-    mktemp "$DATA_DIR/.download.XXXXXX.gz"
-  )" || return 1
-
-
-  if ! curl \
-    --fail \
-    --location \
-    --silent \
-    --show-error \
-    "$url" \
-    --output "$temporary_file"; then
-
-    rm -f "$temporary_file"
+  if [[ -d "$destination" || -d "$checksum" ]]; then
+    printf 'ERROR: expected files at %s and %s\n' "$destination" "$checksum" >&2
     return 1
   fi
-
-
-  if ! gzip -t "$temporary_file" ||
-     ! gzip -dc "$temporary_file" > "$destination"; then
-
-    rm -f \
-      "$temporary_file" \
-      "$destination"
-
-    return 1
+  if [[ -f "$destination" && -s "$destination" && -f "$checksum" ]] &&
+     sha256sum < "$destination" | cmp -s - "$checksum"; then
+    return 0
   fi
 
+  # Stage next to the destination so publication never exposes a partial file.
+  staged="$(mktemp -d "$(dirname -- "$destination")/.download.XXXXXX")" || return 1
+  trap 'rm -rf -- "$staged"' EXIT
+  curl --fail --location --silent --show-error "$url" \
+    --output "$staged/archive.gz" || return 1
+  gzip -dc "$staged/archive.gz" > "$staged/data" || return 1
+  [[ -s "$staged/data" ]] || return 1
+  sha256sum < "$staged/data" > "$staged/checksum" || return 1
 
-  rm -f "$temporary_file"
-}
+  # Preserve older local copies when their contents differ.
+  if [[ ! -f "$destination" ]] || ! cmp -s "$staged/data" "$destination"; then
+    mv -T --backup=numbered -- "$staged/data" "$destination" || return 1
+  fi
+  mv -fT -- "$staged/checksum" "$checksum"
+)
 
 
 prepare_test_data() {

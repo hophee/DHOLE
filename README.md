@@ -5,7 +5,7 @@ primers, and edited-genome and pTarget models for bacterial CDS and ncRNA target
 
 ## Installation
 
-Use a Linux environment with Bash, Conda, Git, `curl`, `gzip`,
+Use a Linux environment with Bash, Conda, Git, `curl`, `gzip`, `sha256sum`, `cmp`,
 and GNU build tools available. The installer invokes `make` to compile Primer3;
 the build tools and C/C++ compiler must be available in the shell running it.
 Run from the project directory:
@@ -19,6 +19,11 @@ environments, or updates them with `conda env update --prune` if they already
 exist. It installs R packages, builds Primer3, prepares CHOPCHOP and the tool
 wrappers, and downloads the MG1655 genome and annotation used by the tests.
 Use `bash tools/run-r` to run the project's R scripts.
+
+The installer checks downloaded test files against local `.sha256` files.
+The first run after upgrading downloads a fresh copy for comparison if the
+checksum is missing. A differing local copy is saved with a numbered suffix
+such as `.~1~`. Failed downloads and decompression leave existing data intact.
 
 ### Diagnosing a quiet R installation
 
@@ -504,6 +509,8 @@ Run tests with:
 
 ```bash
 bash test/test_r_environment.sh
+bash test/test_install_download.sh
+bash test/test_install_r_logging.sh
 bash tools/run-r test/test_unit.R
 bash tools/run-r test/test_multi_genome.R
 bash tools/run-r test/test_restriction_sites.R
