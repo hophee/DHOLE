@@ -22,4 +22,41 @@ local({
   stopifnot(inherits(error, "error"), file.exists(files[2]))
 })
 
+local({
+  root <- tempfile("ownership-")
+  layout <- output_layout(root)
+  on.exit(unlink(root, recursive = TRUE, expand = FALSE))
+  reject <- function(genes) {
+    error <- tryCatch(check_target_directories(layout, genes), error = identity)
+    stopifnot(inherits(error, "error"), grepl("directory", conditionMessage(error)))
+  }
+  reject(c("Item", "item"))
+  reject(c("A+B", "A_B"))
+  stopifnot(!dir.exists(root))
+  dir <- file.path(layout$tech_report, "item_results")
+  dir.create(dir, recursive = TRUE)
+  notes <- file.path(dir, "notes.txt")
+  writeLines("keep", notes)
+  reject("item")
+  strategies <- file.path(layout$tech_report, "target_strategies.tsv")
+  writeLines(c("gene", "Item"), strategies)
+  check_target_directories(layout, "Item")
+  reject("item")
+  writeLines("Item", file.path(dir, ".target-name"))
+  writeLines(c("gene", "Other"), strategies)
+  check_target_directories(layout, "Item")
+  reject(c("Other", "item"))
+  stopifnot(identical(readLines(notes), "keep"))
+
+  # Exercise only missing-output handling with an empty lookup table.
+  input <- list(output_dir = root, annotation = data.frame(), annotation_path = "mock")
+  missing <- function(name) suppressMessages(design_target(input, "mock", name, "auto"))
+  stopifnot(missing("Test")$status == "missing")
+  marker <- file.path(layout$tech_report, "test_results", ".target-name")
+  stopifnot(identical(readLines(marker), "Test"))
+  error <- tryCatch(missing("test"), error = identity)
+  stopifnot(inherits(error, "error"), identical(readLines(marker), "Test"))
+  stopifnot(missing("Test")$status == "missing")
+})
+
 message("Output file tests passed")

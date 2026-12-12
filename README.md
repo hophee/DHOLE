@@ -481,10 +481,18 @@ Genome indexes are reused when the FASTA checksum and Bowtie version marker
 match and all index files are present and nonempty. Otherwise DHOLE rebuilds
 them. Target directory names are lowercased, with characters outside
 `A-Z`, `a-z`, `0-9`, `_`, `.`, and `-` replaced by underscores.
+Before updating a genome's reports, DHOLE rejects names that map to the same
+directory. A hidden `.target-name` file in each technical results directory
+records the original name. For older directories DHOLE checks the previous
+`target_strategies.tsv`. If ownership is ambiguous or unknown, use a fresh
+output directory.
 
 A rerun removes the seven listed WetLab files for each requested target before
 designing it again. It resets that target's `design.log` and `report.tsv` and
-removes its previous `error.txt`. The whole output directory is not cleared:
+removes its previous `error.txt`. If a requested target is missing, both of
+its results directories are cleared and only the diagnostic and ownership
+marker are written. Keep personal files outside these directories.
+The whole output directory is not cleared:
 other technical files and directories for targets omitted from the new run can
 remain. Use a new output directory for a separate run, or consult the current
 `design_summary.tsv` to distinguish its results from older files. Use

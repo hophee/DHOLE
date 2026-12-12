@@ -1168,6 +1168,8 @@ stale_wet_lab_dir <- file.path(
   "missing_gene_results"
 )
 dir.create(stale_wet_lab_dir, recursive = TRUE)
+dir.create(file.path(error_root, "TechReport"))
+write_tsv(data.frame(gene = "missing_gene"), file.path(error_root, "TechReport", "target_strategies.tsv"))
 stale_wet_lab_files <- file.path(
   stale_wet_lab_dir,
   c(

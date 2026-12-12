@@ -102,6 +102,7 @@ local({
   stale_wet <- file.path(output, "first", "WetLab", "missing_results")
   dir.create(stale, recursive = TRUE)
   dir.create(stale_wet, recursive = TRUE)
+  write_tsv(data.frame(gene = "missing"), file.path(dirname(stale), "target_strategies.tsv"))
   writeLines("old", file.path(stale, "report.tsv"))
   writeLines("old", file.path(stale_wet, "final_sequences.txt"))
   real_args <- c("--genome", first, second, "--genome-annotation", gff, bakta,

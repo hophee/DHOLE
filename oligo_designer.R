@@ -3222,6 +3222,48 @@ output_layout <- function(output_dir) {
   )
 }
 
+target_folder <- function(genes) {
+  paste0(tolower(gsub("[^A-Za-z0-9_.-]", "_", genes)), "_results")
+}
+
+check_target_directories <- function(layout, genes) {
+  if (anyNA(genes) || any(grepl("[\t\r\n]", genes))) {
+    stop("Target names must be present and cannot contain tabs or newlines", call. = FALSE)
+  }
+  folders <- target_folder(genes)
+  duplicate <- anyDuplicated(folders)
+  if (duplicate) {
+    stop("Target directory collision: ", folders[duplicate], " for ",
+         paste(genes[folders == folders[duplicate]], collapse = ", "), call. = FALSE)
+  }
+  # Older runs only stored the names in the most recent batch's strategy table.
+  legacy <- file.path(layout$tech_report, "target_strategies.tsv")
+  previous <- NULL
+  for (i in seq_along(genes)) {
+    paths <- file.path(c(layout$tech_report, layout$wet_lab), folders[i])
+    marker <- file.path(paths[1], ".target-name")
+    links <- Sys.readlink(c(paths, marker))
+    if (any(!is.na(links) & nzchar(links))) {
+      stop("Refusing a symbolic link in target directory: ", folders[i], call. = FALSE)
+    }
+    if (!any(file.exists(paths))) next
+    if (file.exists(marker)) {
+      owner <- readLines(marker, warn = FALSE)
+    } else {
+      if (is.null(previous) && file.exists(legacy)) {
+        previous <- read.delim(legacy, colClasses = "character", na.strings = NULL,
+                               quote = "", comment.char = "")$gene
+      }
+      owner <- if (length(previous)) previous[target_folder(previous) == folders[i]]
+    }
+    if (!identical(owner, genes[[i]])) {
+      stop("Cannot verify target directory ownership for ", genes[[i]], ": ",
+           folders[i], ". Use a new output directory.", call. = FALSE)
+    }
+  }
+  invisible(folders)
+}
+
 write_run_parameters <- function(input, targets, path) {
   openprimer_key <- ".openprimer_settings"
   loaded_openprimer <- if (
@@ -6741,27 +6783,24 @@ strategy_report <- function(feature, design_class, strategy_reason, arms = NULL)
 
 design_target <- function(input, genome_name, gene_name, design_class,
                           strategy_reason = paste0("explicit --", design_class)) {
-  safe_name <- tolower(gsub("[^A-Za-z0-9_.-]", "_", gene_name))
   layout <- output_layout(input$output_dir)
-  target_dir <- file.path(
-    layout$tech_report,
-    paste0(safe_name, "_results")
-  )
-  wet_lab_dir <- file.path(
-    layout$wet_lab,
-    paste0(safe_name, "_results")
-  )
+  folder <- check_target_directories(layout, gene_name)
+  target_dir <- file.path(layout$tech_report, folder)
+  wet_lab_dir <- file.path(layout$wet_lab, folder)
   feature_index <- tryCatch(
     find_target_feature(input$annotation, gene_name),
     error = function(e) NA_integer_
   )
   if (is.na(feature_index)) {
+    # A missing target must not retain artifacts from an earlier successful run.
+    remove_output_paths(c(target_dir, wet_lab_dir), recursive = TRUE)
+  }
+  dir.create(target_dir, recursive = TRUE, showWarnings = FALSE)
+  writeLines(gene_name, file.path(target_dir, ".target-name"))
+  if (is.na(feature_index)) {
     reason <- sprintf("Gene '%s' is absent from annotation '%s' for genome '%s'.",
                       gene_name, input$annotation_path, genome_name)
     message("[MISSING] ", reason)
-    # A missing target must not retain artifacts from an earlier successful run.
-    remove_output_paths(c(target_dir, wet_lab_dir), recursive = TRUE)
-    dir.create(target_dir, recursive = TRUE, showWarnings = FALSE)
     writeLines(reason, file.path(target_dir, "missing_gene.txt"))
     return(data.frame(
       gene = gene_name,
@@ -6786,7 +6825,6 @@ design_target <- function(input, genome_name, gene_name, design_class,
       "pcr_products.tsv"
     )
   ))
-  dir.create(target_dir, recursive = TRUE, showWarnings = FALSE)
   log_path <- file.path(target_dir, "design.log")
   error_path <- file.path(target_dir, "error.txt")
   writeLines(
@@ -6993,6 +7031,8 @@ main <- function(args = commandArgs(trailingOnly = TRUE)) {
 run_genome <- function(cli, previous_primers = read_primer_table()) {
   input <- make_design_input(cli)
   targets <- resolve_targets(cli, input$annotation)
+  # Check the whole batch before replacing any previous reports.
+  check_target_directories(output_layout(input$output_dir), targets$gene)
   has_targets <- any(!is.na(targets$feature_index))
   message(sprintf(
     "[QC] filtering_level=%d (%s)",
