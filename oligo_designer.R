@@ -14,7 +14,9 @@ suppressPackageStartupMessages(library(argparser))
   script <- if (length(source_files)) {
     tail(source_files, 1L)[[1]]
   } else {
-    sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE)[[1]])
+    path <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE)[[1]])
+    # Rscript may encode spaces in --file. Paths supplied by source() are literal.
+    gsub("~+~", " ", path, fixed = TRUE)
   }
   dirname(normalizePath(script, mustWork = TRUE))
 })

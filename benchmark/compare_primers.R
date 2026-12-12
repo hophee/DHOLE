@@ -288,6 +288,7 @@ main <- function(args = commandArgs(trailingOnly = TRUE)) {
   auto_paths <- c(deletion = options$deletion, bridge = options$bridge)
   auto_paths <- auto_paths[!is.na(auto_paths)]
   script <- sub("^--file=", "", grep("^--file=", commandArgs(), value = TRUE)[[1]])
+  script <- gsub("~+~", " ", script, fixed = TRUE) # R escapes spaces in --file.
   root <- normalizePath(file.path(dirname(script), ".."), mustWork = TRUE)
   dhole <- new.env()
   source(file.path(root, "oligo_designer.R"), local = dhole)

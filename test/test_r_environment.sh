@@ -42,3 +42,22 @@ bash "$PROJECT_DIR/tools/run-r" -e 'quit(status = 23L)' >/dev/null 2>&1 || statu
   printf 'TEST FAILED: run-r did not preserve the R exit status\n' >&2
   exit 1
 }
+
+# Exercise --file in real Rscript processes without loading tools or data.
+for project in "$TEMP_DIR/plain" "$TEMP_DIR/project with spaces"; do
+  mkdir -p "$project/benchmark"
+  export EXPECTED_ROOT="$project"
+  sed -n '/^\.dhole_project_dir <- local({$/,/^})$/p' "$PROJECT_DIR/oligo_designer.R" \
+    > "$project/oligo_designer.R"
+  echo 'stopifnot(identical(.dhole_project_dir, normalizePath(Sys.getenv("EXPECTED_ROOT"))))' \
+    >> "$project/oligo_designer.R"
+  bash "$PROJECT_DIR/tools/run-r" "$project/oligo_designer.R"
+  for script in compare_primers.R run_dhole.R; do
+    sed -n '/^  script <- sub("\^--file=/,/^  root <- normalizePath/p' \
+      "$PROJECT_DIR/benchmark/$script" > "$project/benchmark/$script"
+    echo 'stopifnot(identical(root, normalizePath(Sys.getenv("EXPECTED_ROOT"))))' \
+      >> "$project/benchmark/$script"
+    bash "$PROJECT_DIR/tools/run-r" "$project/benchmark/$script"
+  done
+done
+printf 'TEST PASSED: R script paths with and without spaces.\n'
