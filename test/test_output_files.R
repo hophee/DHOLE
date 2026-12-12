@@ -59,4 +59,26 @@ local({
   stopifnot(missing("Test")$status == "missing")
 })
 
+local({
+  root <- tempfile("summary-")
+  dir <- file.path(root, "TechReport")
+  dir.create(dir, recursive = TRUE)
+  on.exit(unlink(root, recursive = TRUE, expand = FALSE))
+  reason <- "first line\r\n\tsecond \"line\"\nthird\tlast"
+  expected <- 'first line second "line" third last'
+  rows <- data.frame(gene = c("Item", "Other"), class = "test", output_dir = dir,
+                     status = "error", stage = "test", reason = c(reason, NA_character_),
+                     wet_lab_dir = NA_character_)
+  path <- file.path(dir, "design_summary.tsv")
+  write_design_summary(rows, path)
+  saved <- read.delim(path, quote = "", comment.char = "")
+  stopifnot(identical(dim(saved), dim(rows)), identical(saved$reason, c(expected, NA_character_)),
+            identical(rows$reason[1], reason))
+  benchmark <- new.env()
+  sys.source("benchmark/run_dhole.R", envir = benchmark)
+  stopifnot(identical(benchmark$read_benchmark_result(root, "Item", 0L)$reason, expected))
+  update_target_report(dir, list(failure_reason = reason))
+  stopifnot(identical(readLines(file.path(dir, "report.tsv")), paste0("failure_reason\t", expected)))
+})
+
 message("Output file tests passed")

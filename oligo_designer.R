@@ -6751,12 +6751,20 @@ write_target_error <- function(
   )
 }
 
+# Summary consumers split unquoted records on tabs and physical line endings.
+tsv_text <- function(value) gsub("[\r\n\t]+", " ", value)
+
+write_design_summary <- function(results, path) {
+  if ("reason" %in% names(results)) results$reason <- tsv_text(results$reason)
+  write_tsv(results, path, escape = "none")
+}
+
 update_target_report <- function(target_dir, values) {
   path <- file.path(target_dir, "report.tsv")
   previous <- if (file.exists(path)) readLines(path, warn = FALSE) else character()
   previous <- previous[!sub("\t.*$", "", previous) %in% names(values)]
   added <- vapply(names(values), function(name) {
-    paste(name, paste(values[[name]], collapse = ";"), sep = "\t")
+    paste(name, tsv_text(paste(values[[name]], collapse = ";")), sep = "\t")
   }, character(1))
   writeLines(c(previous, added), path)
 }
@@ -7019,7 +7027,7 @@ main <- function(args = commandArgs(trailingOnly = TRUE)) {
   })
   results <- bind_rows(results)
   if (multiple) {
-    write_tsv(results, file.path(cli$output_dir, "design_summary.tsv"))
+    write_design_summary(results, file.path(cli$output_dir, "design_summary.tsv"))
     write_unique_primers(
       results, cli$genome, previous_primers,
       file.path(cli$output_dir, "unique_primers.tsv")
@@ -7130,10 +7138,7 @@ run_genome <- function(cli, previous_primers = read_primer_table()) {
     )
   })
   results <- bind_rows(results)
-  write_tsv(
-    results,
-    file.path(layout$tech_report, "design_summary.tsv")
-  )
+  write_design_summary(results, file.path(layout$tech_report, "design_summary.tsv"))
   write_unique_primers(
     results,
     input$genome_path,
